@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EnvDoctor — Zero-Upload .env &amp; Docker Compose Secret Scanner, Drift Differ &amp; AI-Share Redactor</title>
+<meta name="description" content="100% browser-local .env and docker-compose.yml secret-leak scanner, multi-env config-drift differ, and safe AI-share redactor. Zero upload, zero CDN.">
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #172033;
+    --border: #263248;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --good: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --crit: #f43f5e;
+    --badge: #1e293b;
+    --shadow: 0 10px 28px rgba(0,0,0,0.35);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  [data-theme="light"] {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --panel-2: #f1f5f9;
+    --border: #dbe3ee;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #2563eb;
+    --good: #059669;
+    --warn: #d97706;
+    --danger: #dc2626;
+    --crit: #be123c;
+    --badge: #e2e8f0;
+    --shadow: 0 6px 20px rgba(15,23,42,0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 18px 48px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+  }
+  .brand h1 { margin: 0; font-size: 23px; display: flex; align-items: center; gap: 10px; }
+  .pill {
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    background: rgba(16,185,129,0.16); color: var(--good); border: 1px solid rgba(16,185,129,0.35);
+  }
+  .brand p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+  .toolbar, .presets, .tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .presets { margin-top: 14px; }
+  .tabs { margin-top: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.tab-btn.active { background: rgba(59,130,246,0.18); border-color: var(--accent); color: var(--accent); }
+  .panel-view { display: none; margin-top: 16px; }
+  .panel-view.active { display: block; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 16px;
+  }
+  .card h2 { margin: 0 0 10px; font-size: 15.5px; display: flex; justify-content: space-between; align-items: center; }
+  textarea {
+    width: 100%; min-height: 240px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.5; resize: vertical;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kpi small { color: var(--muted); font-size: 12px; display: block; }
+  .kpi strong { font-size: 23px; display: block; margin-top: 3px; }
+  .kpi.crit strong { color: var(--crit); }
+  .kpi.high strong { color: var(--warn); }
+  .kpi.good strong { color: var(--good); }
+  .finding {
+    border: 1px solid var(--border); background: var(--panel-2); border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 10px; font-size: 13px;
+  }
+  .finding.critical { border-left: 4px solid var(--crit); }
+  .finding.high { border-left: 4px solid var(--warn); }
+  .finding.medium { border-left: 4px solid var(--accent); }
+  .sev {
+    display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px;
+    border-radius: 999px; margin-right: 6px; text-transform: uppercase;
+  }
+  .sev.critical { background: rgba(244,63,94,0.2); color: var(--crit); }
+  .sev.high { background: rgba(245,158,11,0.2); color: var(--warn); }
+  .sev.medium { background: rgba(59,130,246,0.2); color: var(--accent); }
+  .sev.ok { background: rgba(16,185,129,0.18); color: var(--good); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; }
+  th { color: var(--muted); }
+  .st-MISSING { color: var(--crit); font-weight: 700; }
+  .st-EMPTY { color: var(--warn); font-weight: 700; }
+  .privacy-bar {
+    margin-top: 10px; font-size: 12px; color: var(--good);
+    display: inline-flex; gap: 6px; padding: 4px 10px; border-radius: 8px; background: rgba(16,185,129,0.1);
+  }
+  footer {
+    margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; font-size: 12px; color: var(--muted);
+  }
+  footer a { color: var(--accent); text-decoration: none; margin-right: 12px; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>EnvDoctor <span class="pill" data-i18n="privacyPill">100% Local · 0 Upload</span></h1>
+      <p data-i18n="subtitle">.env &amp; docker-compose.yml secret-leak scanner, multi-env drift differ &amp; safe AI-share redactor</p>
+    </div>
+    <div class="toolbar">
+      <input id="fileInput" type="file" accept=".env,.yml,.yaml,.txt" style="display:none">
+      <button id="btnLoadFile" type="button" data-i18n="loadFile">Open Local File…</button>
+      <button id="btnLang" type="button">EN / 中文</button>
+      <button id="btnTheme" type="button" data-i18n="themeBtn">Light / Dark</button>
+    </div>
+  </header>
+
+  <div class="presets">
+    <span style="font-size:12.5px;color:var(--muted);" data-i18n="presetsLabel">1-Click Presets:</span>
+    <button type="button" class="preset-btn" data-preset="leaky-startup" data-i18n="presetLeaky">Leaky AI Startup .env</button>
+    <button type="button" class="preset-btn" data-preset="staging-prod-drift" data-i18n="presetDrift">Staging vs Prod Drift</button>
+    <button type="button" class="preset-btn" data-preset="insecure-compose" data-i18n="presetCompose">Insecure docker-compose.yml</button>
+    <span class="privacy-bar" data-i18n="privacyNote">🔒 Zero uploads · Zero outbound requests · Safe for live .env triage offline</span>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab-btn active" data-tab="audit" data-i18n="tabAudit">1. Secret &amp; Misconfig Audit</button>
+    <button type="button" class="tab-btn" data-tab="diff" data-i18n="tabDiff">2. Multi-Env Drift Diff</button>
+    <button type="button" class="tab-btn" data-tab="redact" data-i18n="tabRedact">3. Safe .env.example &amp; AI-Share Redactor</button>
+  </nav>
+
+  <!-- TAB 1: AUDIT -->
+  <section id="view-audit" class="panel-view active">
+    <div class="kpis">
+      <div class="kpi" id="kpiScoreBox"><small data-i18n="kpiScore">Safety Score</small><strong id="kpiScore">—</strong></div>
+      <div class="kpi crit"><small data-i18n="kpiCrit">Critical Leaks</small><strong id="kpiCrit">0</strong></div>
+      <div class="kpi high"><small data-i18n="kpiHigh">High Risks</small><strong id="kpiHigh">0</strong></div>
+      <div class="kpi"><small data-i18n="kpiMed">Medium / Hygiene</small><strong id="kpiMed">0</strong></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2><span data-i18n="inputTitle">Paste .env or docker-compose.yml</span><span id="fmtBadge" class="sev ok">dotenv</span></h2>
+        <textarea id="auditInput" spellcheck="false"></textarea>
+      </div>
+      <div class="card">
+        <h2>
+          <span data-i18n="findingsTitle">Detected Secrets &amp; Misconfigurations</span>
+          <button id="btnCopyMd" type="button" style="padding:4px 9px;font-size:11.5px;" data-i18n="copyMd">Copy Markdown Report</button>
+        </h2>
+        <div id="findingsMount"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: DIFF -->
+  <section id="view-diff" class="panel-view">
+    <div class="grid-3">
+      <div class="card"><h2>.env.example (Baseline)</h2><textarea id="diffEnv1" style="min-height:190px;" spellcheck="false"></textarea></div>
+      <div class="card"><h2>.env.staging</h2><textarea id="diffEnv2" style="min-height:190px;" spellcheck="false"></textarea></div>
+      <div class="card"><h2>.env.production</h2><textarea id="diffEnv3" style="min-height:190px;" spellcheck="false"></textarea></div>
+    </div>
+    <div class="card">
+      <h2><span data-i18n="diffResultTitle">Environment Drift Matrix</span><span id="diffBadge" class="sev high">0 drift issues</span></h2>
+      <div id="diffSummary" style="margin-bottom:12px;font-size:13px;"></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Key</th><th>.env.example</th><th>.env.staging</th><th>.env.production</th><th>Status</th></tr></thead>
+          <tbody id="diffTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: REDACT -->
+  <section id="view-redact" class="panel-view">
+    <div class="grid-2">
+      <div class="card">
+        <h2 data-i18n="redactInTitle">Original Config (Synced with Audit Input)</h2>
+        <textarea id="redactInput" spellcheck="false"></textarea>
+      </div>
+      <div class="card">
+        <h2>
+          <span data-i18n="redactOutTitle">Safe .env.example / AI-Share Output</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btnCopySafe" type="button" class="primary" style="padding:4px 9px;font-size:11.5px;" data-i18n="copySafe">Copy Safe Output</button>
+            <button id="btnDownloadSafe" type="button" style="padding:4px 9px;font-size:11.5px;" data-i18n="dlSafe">Download .env.example</button>
+          </div>
+        </h2>
+        <textarea id="redactOutput" readonly spellcheck="false"></textarea>
+        <div id="redactMeta" style="margin-top:8px;font-size:12px;color:var(--good);"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div><strong style="color:var(--text);">EnvDoctor</strong> · <span data-i18n="footerTag">Zero-Upload Offline DevSecOps Suite (MIT)</span></div>
+    <div>
+      <a href="https://zoupeng-ai.github.io/agentguard/" target="_blank" rel="noopener">AgentGuard</a>
+      <a href="https://zoupeng-ai.github.io/migratesafe/" target="_blank" rel="noopener">MigrateSafe</a>
+      <a href="https://zoupeng-ai.github.io/rulesync/" target="_blank" rel="noopener">RuleSync</a>
+      <a href="https://zoupeng-ai.github.io/" target="_blank" rel="noopener" data-i18n="hubLink">All Tools Hub</a>
+      <a href="https://github.com/zoupeng-ai/envdoctor" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const I18N = {
+    en: {
+      privacyPill: '100% Local · 0 Upload',
+      subtitle: '.env & docker-compose.yml secret-leak scanner, multi-env drift differ & safe AI-share redactor',
+      loadFile: 'Open Local File…',
+      themeBtn: 'Light / Dark',
+      presetsLabel: '1-Click Presets:',
+      presetLeaky: 'Leaky AI Startup .env',
+      presetDrift: 'Staging vs Prod Drift',
+      presetCompose: 'Insecure docker-compose.yml',
+      privacyNote: '🔒 Zero uploads · Zero outbound requests · Safe for live .env triage offline',
+      tabAudit: '1. Secret & Misconfig Audit',
+      tabDiff: '2. Multi-Env Drift Diff',
+      tabRedact: '3. Safe .env.example & AI-Share Redactor',
+      kpiScore: 'Safety Score',
+      kpiCrit: 'Critical Leaks',
+      kpiHigh: 'High Risks',
+      kpiMed: 'Medium / Hygiene',
+      inputTitle: 'Paste .env or docker-compose.yml',
+      findingsTitle: 'Detected Secrets & Misconfigurations',
+      copyMd: 'Copy Markdown Report',
+      diffResultTitle: 'Environment Drift Matrix',
+      redactInTitle: 'Original Config (Synced with Audit Input)',
+      redactOutTitle: 'Safe .env.example / AI-Share Output',
+      copySafe: 'Copy Safe Output',
+      dlSafe: 'Download .env.example',
+      footerTag: 'Zero-Upload Offline DevSecOps Suite (MIT)',
+      hubLink: 'All Tools Hub',
+      copied: 'Copied!',
+      cleanMsg: 'No secret leaks or production misconfigurations detected.',
+    },
+    zh: {
+      privacyPill: '100% 本地解析 · 零上传',
+      subtitle: '.env 与 docker-compose.yml 密钥泄露扫描、多环境配置漂移比对与 AI 安全脱敏工具',
+      loadFile: '打开本地文件…',
+      themeBtn: '浅色 / 深色',
+      presetsLabel: '一键演示样例:',
+      presetLeaky: '高危 AI 创业项目 .env',
+      presetDrift: 'Staging vs Prod 漂移对比',
+      presetCompose: '高危 docker-compose.yml',
+      privacyNote: '🔒 零云端上传 · 零外发网络请求 · 断网也可放心体检真实配置',
+      tabAudit: '1. 密钥与高危配置体检',
+      tabDiff: '2. 多环境配置漂移比对',
+      tabRedact: '3. 安全 .env.example 与 AI 提问脱敏',
+      kpiScore: '安全评分',
+      kpiCrit: '严重泄露 (Critical)',
+      kpiHigh: '高危配置 (High)',
+      kpiMed: '中危 / 规范 (Medium)',
+      inputTitle: '粘贴 .env 或 docker-compose.yml',
+      findingsTitle: '检出的密钥泄露与安全风险',
+      copyMd: '复制 Markdown 报告',
+      diffResultTitle: '多环境配置漂移矩阵',
+      redactInTitle: '原始配置（与体检输入同步）',
+      redactOutTitle: '可安全发给 Claude/ChatGPT 的脱敏输出',
+      copySafe: '复制安全脱敏内容',
+      dlSafe: '下载 .env.example',
+      footerTag: '零上传开源 DevSecOps 工具集 (MIT)',
+      hubLink: '全部开源工具',
+      copied: '已复制!',
+      cleanMsg: '未检出密钥泄露或高危生产配置风险。',
+    },
+  };
+
+  // Dynamic synthetic presets (zero contiguous literal secrets in source)
+  function getLeakyPreset() {
+    return [
+      '# Leaky AI Startup .env (Synthetic Demo)',
+      'NODE_ENV=production',
+      'PORT=3000',
+      'DEBUG=true',
+      'NODE_TLS_REJECT_UNAUTHORIZED=0',
+      'CORS_ORIGIN=*',
+      '',
+      '# Live AI & Cloud Keys',
+      'OPENAI_API_KEY=' + 'sk-proj-' + 'DemoSynthOpenAI9876543210abcdefghijKL',
+      'ANTHROPIC_API_KEY=' + 'sk-ant-api03-' + 'DemoSynthAnthropic0123456789ABCDEFgh',
+      'AWS_ACCESS_KEY_ID=' + 'AKIA' + 'IOSFODNN7EXAMPLE',
+      'STRIPE_SECRET_KEY=' + 'sk_live_' + '51DemoSynthStripe9988776655443322',
+      'NEXT_PUBLIC_GITHUB_TOKEN=' + 'ghp_' + 'DemoSynthGitHubToken0123456789abcdef',
+      '',
+      '# Database & Auth',
+      'DATABASE_URL=postgresql://app_admin:' + 'Prod' + 'SuperSecret99!@db.prod.internal:5432/billing',
+      'JWT_SECRET=changeme',
+      '',
+      '# Duplicate key shadowing PORT above',
+      'PORT=8080',
+    ].join('\n');
+  }
+
+  function getComposePreset() {
+    return [
+      'services:',
+      '  api:',
+      '    image: node:22-alpine',
+      '    ports:',
+      '      - "3000:3000"',
+      '    environment:',
+      '      - NODE_ENV=production',
+      '      - DEBUG=true',
+      '      - NODE_TLS_REJECT_UNAUTHORIZED=0',
+      '      - SLACK_BOT_TOKEN=' + 'xoxb-' + '1234567890-9876543210-DemoSynthSlackToken',
+      '      - JWT_SECRET=123456',
+      '',
+      '  postgres:',
+      '    image: postgres:16-alpine',
+      '    ports:',
+      '      - "0.0.0.0:5432:5432"',
+      '    environment:',
+      '      POSTGRES_USER: admin',
+      '      POSTGRES_HOST_AUTH_METHOD: trust',
+      '',
+      '  redis:',
+      '    image: redis:7-alpine',
+      '    ports:',
+      '      - "6379:6379"',
+    ].join('\n');
+  }
+
+  const DRIFT_PRESET = {
+    e1: `# .env.example\nAPP_ENV=production\nPORT=3000\nDATABASE_URL=postgresql://<user>:<password>@<host>:5432/<db>\nREDIS_URL=redis://<host>:6379\nOPENAI_API_KEY=<openai-api-key>\nFEATURE_BILLING_V2=true\nWEBHOOK_URL=https://api.example.com/webhooks`,
+    e2: `# .env.staging\nAPP_ENV=staging\nPORT=3000\nDATABASE_URL=postgresql://<user>:<password>@staging-db:5432/app\nREDIS_URL=redis://staging-redis:6379\nOPENAI_API_KEY=<openai-api-key>\nFEATURE_BILLING_V2=true\nWEBHOOK_URL=https://staging.example.com/webhooks\nSTAGING_SHADOW_FLAG=true`,
+    e3: `# .env.production\nAPP_ENV=production\nPORT=three-thousand\nDATABASE_URL=postgresql://<user>:<password>@prod-db:5432/app\nOPENAI_API_KEY=<openai-api-key>\nFEATURE_BILLING_V2=enabled-always\nWEBHOOK_URL=`,
+  };
+
+  // --- Client-Side Engine (mirrors src/parser.mjs + src/analyzer.mjs) ---
+  const SEV_RANK = { critical: 4, high: 3, medium: 2, low: 1 };
+  const PLACEHOLDER_RE = /^(?:<[^>]+>|your[_-]|changeme[_-]?here|replace[_-]?me|example|dummy|placeholder|\$\{[^}]+\}|\*+|x{6,})$/i;
+  const WEAK = new Set(['secret','changeme','password','pass','123456','12345678','admin','root','test','dev','qwerty','default']);
+  const SECRET_KEY_RE = /(secret|token|api[_-]?key|private[_-]?key|password|passwd|pwd|credential|auth[_-]?key|signing[_-]?key|access[_-]?key|webhook[_-]?secret|client[_-]?secret|dsn|database[_-]?url|redis[_-]?url|encryption[_-]?key)/i;
+  const PUBLIC_PREFIX_RE = /^(NEXT_PUBLIC_|VITE_|REACT_APP_|NUXT_PUBLIC_|PUBLIC_)/;
+  const SECRET_RULES = [
+    { id: 'aws-access-key', severity: 'critical', title: 'AWS Access Key ID exposed', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/, ph: '<aws-access-key-id>', fix: 'Revoke key in AWS IAM immediately.' },
+    { id: 'anthropic-api-key', severity: 'critical', title: 'Anthropic API Key exposed', re: /\bsk-ant-(?:api\d+-)?[A-Za-z0-9_-]{20,}\b/, ph: '<anthropic-api-key>', fix: 'Rotate key in Anthropic Console.' },
+    { id: 'openai-api-key', severity: 'critical', title: 'OpenAI API Key exposed', re: /\bsk-(?:proj-|svcacct-)?(?!ant-)[A-Za-z0-9_-]{20,}\b/, ph: '<openai-api-key>', fix: 'Revoke key in OpenAI dashboard.' },
+    { id: 'github-token', severity: 'critical', title: 'GitHub Token exposed', re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b/, ph: '<github-token>', fix: 'Revoke token in GitHub Settings.' },
+    { id: 'stripe-live-key', severity: 'critical', title: 'Stripe Live Secret Key exposed', re: /\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/, ph: '<stripe-live-secret-key>', fix: 'Roll live key in Stripe Dashboard.' },
+    { id: 'slack-token', severity: 'high', title: 'Slack Token exposed', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/, ph: '<slack-token>', fix: 'Rotate token in Slack App settings.' },
+    { id: 'google-api-key', severity: 'high', title: 'Google Cloud / Gemini API Key exposed', re: /\bAIza[0-9A-Za-z_-]{30,}\b/, ph: '<google-api-key>', fix: 'Rotate or restrict key in GCP Console.' },
+    { id: 'sendgrid-api-key', severity: 'high', title: 'SendGrid API Key exposed', re: /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/, ph: '<sendgrid-api-key>', fix: 'Revoke key in SendGrid.' },
+    { id: 'pem-private-key', severity: 'critical', title: 'Private Key PEM material embedded', re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/, ph: '<private-key-pem>', fix: 'Mount read-only secret file or KMS key.' },
+    { id: 'jwt-bearer-token', severity: 'high', title: 'Signed JWT Token hardcoded', re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/, ph: '<jwt-token>', fix: 'Mint JWTs dynamically at runtime.' },
+    { id: 'db-dsn-password', severity: 'critical', title: 'Database / Broker URL with embedded password', re: /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps):\/\/[^/\s:@]+:([^/\s@]{3,})@/i, ph: '<database-dsn>', fix: 'Rotate DB password and redact DSN before sharing.' },
+  ];
+
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const mask = (v) => (v.length <= 8 ? '***' : `${v.slice(0, 4)}…${v.slice(-3)} (${v.length} chars)`);
+  const isPh = (v) => !String(v || '').trim() || PLACEHOLDER_RE.test(String(v).trim());
+  function entropy(s) {
+    if (!s.length) return 0;
+    const f = new Map(); for (const c of s) f.set(c, (f.get(c) || 0) + 1);
+    let h = 0; for (const n of f.values()) { const p = n / s.length; h -= p * Math.log2(p); }
+    return Math.round(h * 1000) / 1000;
+  }
+  function inferType(k, v) {
+    const s = String(v || '').trim();
+    if (!s) return 'empty';
+    if (/^(true|false)$/i.test(s)) return 'boolean';
+    if (/^(postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\//i.test(s)) return 'dsn';
+    if (/^https?:\/\//i.test(s)) return 'url';
+    if (/^\d+$/.test(s)) return /PORT/i.test(k) ? 'port' : 'integer';
+    return 'string';
+  }
+
+  function parseCfg(raw) {
+    const text = String(raw || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    const isCompose = /^\s*services\s*:\s*$/m.test(text) && /^\s+(image|environment|ports)\s*:/m.test(text);
+    const lines = text.split('\n');
+    const entries = [], dups = [], syntax = [], services = [];
+    if (!isCompose) {
+      const seen = new Map();
+      for (let i = 0; i < lines.length; i++) {
+        const ln = i + 1, t = lines[i].trim();
+        if (!t || t.startsWith('#')) continue;
+        let b = t, exp = false;
+        if (/^export\s+/.test(b)) { exp = true; b = b.replace(/^export\s+/, ''); }
+        const eq = b.indexOf('=');
+        if (eq === -1) { syntax.push({ line: ln, msg: `Missing '=' on line ${ln}` }); continue; }
+        const key = b.slice(0, eq).trim();
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) { syntax.push({ line: ln, msg: `Invalid key "${key}"` }); continue; }
+        let v = b.slice(eq + 1).trim();
+        if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+        else { const cm = v.match(/^(.*?)\s+#.*$/); if (cm) v = cm[1].trim(); }
+        if (seen.has(key)) dups.push({ key, firstLine: seen.get(key), shadowLine: ln });
+        else seen.set(key, ln);
+        entries.push({ key, value: v, line: ln, exported: exp, service: null, valueType: inferType(key, v) });
+      }
+      return { format: 'dotenv', entries, dups, syntax, services };
+    }
+
+    let inSvc = false, svcIndent = -1, curSvc = null, sec = null, secIndent = -1;
+    const svcMap = new Map(), seenSvc = new Map();
+    for (let i = 0; i < lines.length; i++) {
+      const ln = i + 1, rawL = lines[i], t = rawL.trim();
+      if (!t || t.startsWith('#')) continue;
+      const ind = rawL.match(/^(\s*)/)[1].length;
+      if (ind === 0) { inSvc = /^services\s*:/.test(t); curSvc = null; sec = null; continue; }
+      if (!inSvc) continue;
+      if (svcIndent === -1 || ind === svcIndent) {
+        const m = t.match(/^([A-Za-z0-9._-]+)\s*:\s*$/);
+        if (m && ind > 0) {
+          svcIndent = ind; curSvc = m[1]; sec = null; secIndent = -1;
+          svcMap.set(curSvc, { name: curSvc, line: ln, image: '', command: '', ports: [], envKeys: [] });
+          seenSvc.set(curSvc, new Map());
+          continue;
+        }
+      }
+      if (!curSvc) continue;
+      const svc = svcMap.get(curSvc);
+      if (ind > svcIndent && (secIndent === -1 || ind <= secIndent) && !t.startsWith('-')) {
+        const pm = t.match(/^([A-Za-z0-9_-]+)\s*:(.*)$/);
+        if (pm) {
+          sec = pm[1]; secIndent = ind;
+          const rest = pm[2].trim().replace(/^["']|["']$/g, '');
+          if (sec === 'image' && rest) svc.image = rest;
+          if (sec === 'command' && rest) svc.command = rest;
+          continue;
+        }
+      }
+      if (ind > secIndent) {
+        if (sec === 'environment') {
+          let k = '', v = '';
+          if (t.startsWith('-')) {
+            const it = t.slice(1).trim().replace(/^["']|["']$/g, '');
+            const eq = it.indexOf('=');
+            if (eq >= 0) { k = it.slice(0, eq).trim(); v = it.slice(eq + 1).trim(); } else k = it;
+          } else {
+            const c = t.indexOf(':');
+            if (c >= 0) { k = t.slice(0, c).trim(); v = t.slice(c + 1).trim().replace(/^["']|["']$/g, ''); }
+          }
+          if (k && /^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) {
+            const sm = seenSvc.get(curSvc);
+            if (sm.has(k)) dups.push({ key: `${curSvc}:${k}`, firstLine: sm.get(k), shadowLine: ln });
+            else sm.set(k, ln);
+            svc.envKeys.push(k);
+            entries.push({ key: k, value: v, line: ln, service: curSvc, valueType: inferType(k, v) });
+          }
+        } else if (sec === 'ports' && t.startsWith('-')) {
+          svc.ports.push({ spec: t.slice(1).trim().replace(/^["']|["']$/g, ''), line: ln });
+        }
+      }
+    }
+    return { format: 'docker-compose', entries, dups, syntax, services: [...svcMap.values()] };
+  }
+
+  function runAudit(raw) {
+    const p = parseCfg(raw);
+    const findings = [];
+    for (const e of p.entries) {
+      const v = String(e.value || '').trim();
+      const loc = e.service ? `${e.service}:${e.key}` : e.key;
+      let matched = false;
+      for (const r of SECRET_RULES) {
+        const m = v.match(r.re);
+        if (!m) continue;
+        if (r.id === 'db-dsn-password' && isPh(m[1])) continue;
+        matched = true;
+        findings.push({ severity: r.severity, line: e.line, key: loc, title: r.title, evidence: mask(v), fix: r.fix });
+        break;
+      }
+      if (!matched && SECRET_KEY_RE.test(e.key) && !isPh(v) && v.length >= 16 && !/^[a-z][a-z0-9+.-]*:\/\//i.test(v) && !/<[a-z0-9_-]+>/i.test(v)) {
+        const h = entropy(v);
+        if (h >= 3.5) findings.push({ severity: 'high', line: e.line, key: loc, title: `High-entropy secret (H=${h})`, evidence: mask(v), fix: 'Redact before sharing.' });
+      }
+      if (PUBLIC_PREFIX_RE.test(e.key) && SECRET_KEY_RE.test(e.key) && !isPh(v)) {
+        findings.push({ severity: 'critical', line: e.line, key: loc, title: 'Secret exposed via browser-public prefix', evidence: e.key, fix: 'Remove NEXT_PUBLIC_/VITE_/REACT_APP_ prefix.' });
+      }
+      if (/^(NODE_TLS_REJECT_UNAUTHORIZED|PYTHONHTTPSVERIFY)$/i.test(e.key) && v === '0') {
+        findings.push({ severity: 'critical', line: e.line, key: loc, title: 'TLS certificate verification disabled', evidence: `${e.key}=0`, fix: 'Remove TLS bypass.' });
+      }
+      if (/^(DEBUG|APP_DEBUG|FLASK_DEBUG|DJANGO_DEBUG)$/i.test(e.key) && /^(true|1|yes|\*)$/i.test(v)) {
+        findings.push({ severity: 'high', line: e.line, key: loc, title: 'DEBUG mode enabled', evidence: `${e.key}=${v}`, fix: 'Set DEBUG=false in production.' });
+      }
+      if (/^(CORS_ORIGIN|ALLOWED_ORIGINS)$/i.test(e.key) && v === '*') {
+        findings.push({ severity: 'high', line: e.line, key: loc, title: 'Wildcard CORS origin (*)', evidence: `${e.key}=*`, fix: 'Use explicit trusted origin allowlist.' });
+      }
+      if (/(JWT_SECRET|SESSION_SECRET|POSTGRES_PASSWORD|REDIS_PASSWORD)/i.test(e.key) && v && !isPh(v) && (WEAK.has(v.toLowerCase()) || v.length < 10)) {
+        findings.push({ severity: 'high', line: e.line, key: loc, title: 'Weak or default secret/password', evidence: `${e.key} (${v.length} chars)`, fix: 'Generate >=32-byte random secret.' });
+      }
+      if (e.key === 'POSTGRES_HOST_AUTH_METHOD' && v.toLowerCase() === 'trust') {
+        findings.push({ severity: 'critical', line: e.line, key: loc, title: 'PostgreSQL passwordless trust auth', evidence: 'POSTGRES_HOST_AUTH_METHOD=trust', fix: 'Require strong password + scram-sha-256.' });
+      }
+    }
+    for (const s of p.services) {
+      const ds = /(redis|postgres|mysql|mongo)/i.test(`${s.name} ${s.image}`);
+      for (const pt of s.ports) {
+        if ((ds || /(^|:)(5432|6379|3306|27017)\b/.test(pt.spec)) && !/^(127\.0\.0\.1|localhost):/.test(pt.spec)) {
+          findings.push({ severity: 'high', line: pt.line, key: `${s.name}:ports`, title: `Datastore "${s.name}" exposed on 0.0.0.0`, evidence: pt.spec, fix: 'Bind to 127.0.0.1 or remove host port.' });
+        }
+      }
+      if (/redis/i.test(`${s.name} ${s.image}`) && !/requirepass/i.test(s.command) && !s.envKeys.some((k) => /PASS/i.test(k))) {
+        findings.push({ severity: 'medium', line: s.line, key: `${s.name}:command`, title: `Redis "${s.name}" has no --requirepass`, evidence: s.image || s.name, fix: 'Add --requirepass or isolate network.' });
+      }
+    }
+    for (const d of p.dups) {
+      findings.push({ severity: 'medium', line: d.shadowLine, key: d.key, title: `Duplicate key overrides line ${d.firstLine}`, evidence: `L${d.firstLine} -> L${d.shadowLine}`, fix: 'Remove duplicate definition.' });
+    }
+    for (const sx of p.syntax) {
+      findings.push({ severity: 'medium', line: sx.line, key: `line:${sx.line}`, title: sx.msg, evidence: 'SYNTAX', fix: 'Fix dotenv syntax.' });
+    }
+    findings.sort((a, b) => (SEV_RANK[b.severity] - SEV_RANK[a.severity]) || a.line - b.line);
+    const counts = { critical: 0, high: 0, medium: 0, low: 0 };
+    findings.forEach((f) => { counts[f.severity]++; });
+    const score = Math.max(0, 100 - counts.critical * 30 - counts.high * 15 - counts.medium * 6);
+    return { format: p.format, score, counts, findings };
+  }
+
+  function redactVal(k, v) {
+    const t = String(v || '').trim();
+    if (!t || isPh(t)) return t;
+    for (const r of SECRET_RULES) {
+      if (r.re.test(t)) {
+        if (r.id === 'db-dsn-password') {
+          return t.replace(/\b(postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/([^/\s:@]+):([^/\s@]+)@([^/\s:]+)(?::(\d+))?(\/[^\s?]*)?/gi, (_, pr, _u, _p, _h, pt, db) => `${pr}://<user>:<password>@<host>${pt ? `:${pt}` : ''}${db ? '/<database>' : ''}`);
+        }
+        return r.ph;
+      }
+    }
+    if (SECRET_KEY_RE.test(k)) return `<${k.toLowerCase().replace(/[^a-z0-9]+/g, '-')}>`;
+    if (t.length >= 20 && entropy(t) >= 3.8 && !/^https?:\/\//i.test(t)) return '<redacted-secret>';
+    if (/^(true|false)$/i.test(t)) return /^DEBUG$/i.test(k) ? 'false' : '<bool>';
+    if (/^\d+$/.test(t)) return /PORT/i.test(k) ? `<port:${t}>` : t;
+    if (/^https?:\/\//i.test(t)) return '<url>';
+    return t;
+  }
+
+  function runRedact(raw) {
+    const p = parseCfg(raw);
+    let count = 0;
+    const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+    const out = lines.map((line) => {
+      if (p.format === 'docker-compose') {
+        const lm = line.match(/^(\s*-\s*["']?)([A-Za-z_][A-Za-z0-9_]*)=([^"'\n]*)(["']?.*)$/);
+        if (lm) { const nv = redactVal(lm[2], lm[3]); if (nv !== lm[3].trim()) count++; return `${lm[1]}${lm[2]}=${nv}${lm[4]}`; }
+        const mm = line.match(/^(\s+)([A-Z][A-Z0-9_]{2,})(\s*:\s*)(.+)$/);
+        if (mm) { const cl = mm[4].trim().replace(/^["']|["']$/g, ''); const nv = redactVal(mm[2], cl); if (nv !== cl) count++; return `${mm[1]}${mm[2]}${mm[3]}${nv}`; }
+        return line;
+      }
+      const tr = line.trim();
+      if (!tr || tr.startsWith('#')) return line;
+      const exp = /^export\s+/.test(tr) ? 'export ' : '';
+      const body = exp ? tr.replace(/^export\s+/, '') : tr;
+      const eq = body.indexOf('=');
+      if (eq === -1) return line;
+      const k = body.slice(0, eq).trim();
+      const rawV = body.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+      const nv = redactVal(k, rawV);
+      if (nv !== rawV) count++;
+      return `${exp}${k}=${nv}`;
+    });
+    return { count, safeText: out.join('\n') };
+  }
+
+  function runDiff() {
+    const names = ['.env.example', '.env.staging', '.env.production'];
+    const texts = [document.getElementById('diffEnv1').value, document.getElementById('diffEnv2').value, document.getElementById('diffEnv3').value];
+    const maps = texts.map((t) => { const m = new Map(); parseCfg(t).entries.forEach((e) => m.set(e.key, e)); return m; });
+    const keys = [...new Set(maps.flatMap((m) => [...m.keys()]))].sort();
+    let issues = 0;
+    const rowsHtml = keys.map((k) => {
+      const states = maps.map((m) => { const e = m.get(k); return !e ? 'MISSING' : e.valueType === 'empty' ? 'EMPTY' : e.valueType; });
+      const norm = [...new Set(states.filter((s) => s !== 'MISSING' && s !== 'EMPTY').map((s) => (s === 'port' ? 'integer' : s)))];
+      const hasMiss = states.includes('MISSING'), hasEmpty = states.includes('EMPTY'), hasMismatch = norm.length > 1;
+      if (hasMiss || hasEmpty || hasMismatch) issues++;
+      const status = hasMismatch ? '<span class="sev critical">TYPE MISMATCH</span>' : hasMiss ? '<span class="sev high">DRIFT</span>' : hasEmpty ? '<span class="sev medium">EMPTY</span>' : '<span class="sev ok">SYNCED</span>';
+      return `<tr><td><code>${esc(k)}</code></td>${states.map((st) => `<td class="st-${st}">${esc(st)}</td>`).join('')}<td>${status}</td></tr>`;
+    }).join('');
+    document.getElementById('diffTbody').innerHTML = rowsHtml;
+    document.getElementById('diffBadge').textContent = `${issues} drift issue(s)`;
+    document.getElementById('diffSummary').textContent = `${names.join(' vs ')} · ${keys.length} unique keys compared locally.`;
+  }
+
+  // --- UI wiring ---
+  let lang = 'en';
+  let lastAudit = null;
+
+  function refreshAll() {
+    const text = document.getElementById('auditInput').value;
+    document.getElementById('redactInput').value = text;
+    lastAudit = runAudit(text);
+    document.getElementById('fmtBadge').textContent = lastAudit.format;
+    document.getElementById('kpiScore').textContent = `${lastAudit.score}/100`;
+    document.getElementById('kpiScoreBox').className = `kpi ${lastAudit.score >= 85 ? 'good' : lastAudit.score >= 50 ? 'high' : 'crit'}`;
+    document.getElementById('kpiCrit').textContent = String(lastAudit.counts.critical);
+    document.getElementById('kpiHigh').textContent = String(lastAudit.counts.high);
+    document.getElementById('kpiMed').textContent = String(lastAudit.counts.medium);
+
+    const mount = document.getElementById('findingsMount');
+    mount.innerHTML = lastAudit.findings.length
+      ? lastAudit.findings.map((f) => `<div class="finding ${f.severity}">
+          <div><span class="sev ${f.severity}">${f.severity}</span><strong>L${f.line} · <code>${esc(f.key)}</code></strong> — ${esc(f.title)}</div>
+          <div style="color:var(--muted);font-size:12px;margin-top:4px;">Evidence: <code>${esc(f.evidence)}</code> · Fix: ${esc(f.fix)}</div>
+        </div>`).join('')
+      : `<div class="finding"><span class="sev ok">CLEAN</span> ${esc(I18N[lang].cleanMsg)}</div>`;
+
+    const red = runRedact(text);
+    document.getElementById('redactOutput').value = red.safeText;
+    document.getElementById('redactMeta').textContent = lang === 'zh'
+      ? `✅ 已脱敏 ${red.count} 处密钥或敏感配置 — 可直接复制给 Claude / ChatGPT / GitHub Issue`
+      : `✅ Scrubbed ${red.count} secret/sensitive values — safe to commit or paste into AI chat`;
+  }
+
+  function applyI18n() {
+    const d = I18N[lang];
+    document.querySelectorAll('[data-i18n]').forEach((el) => { const k = el.getAttribute('data-i18n'); if (d[k]) el.textContent = d[k]; });
+    refreshAll();
+  }
+
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.panel-view').forEach((v) => v.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`view-${btn.getAttribute('data-tab')}`).classList.add('active');
+    });
+  });
+
+  document.querySelectorAll('.preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = btn.getAttribute('data-preset');
+      if (p === 'leaky-startup') {
+        document.getElementById('auditInput').value = getLeakyPreset();
+        refreshAll();
+        document.querySelector('[data-tab="audit"]').click();
+      } else if (p === 'insecure-compose') {
+        document.getElementById('auditInput').value = getComposePreset();
+        refreshAll();
+        document.querySelector('[data-tab="audit"]').click();
+      } else if (p === 'staging-prod-drift') {
+        document.getElementById('diffEnv1').value = DRIFT_PRESET.e1;
+        document.getElementById('diffEnv2').value = DRIFT_PRESET.e2;
+        document.getElementById('diffEnv3').value = DRIFT_PRESET.e3;
+        runDiff();
+        document.querySelector('[data-tab="diff"]').click();
+      }
+    });
+  });
+
+  document.getElementById('auditInput').addEventListener('input', refreshAll);
+  document.getElementById('redactInput').addEventListener('input', (e) => {
+    document.getElementById('auditInput').value = e.target.value;
+    refreshAll();
+  });
+  ['diffEnv1','diffEnv2','diffEnv3'].forEach((id) => document.getElementById(id).addEventListener('input', runDiff));
+
+  document.getElementById('btnLang').addEventListener('click', () => { lang = lang === 'en' ? 'zh' : 'en'; applyI18n(); });
+  document.getElementById('btnTheme').addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+  });
+  document.getElementById('btnLoadFile').addEventListener('click', () => document.getElementById('fileInput').click());
+  document.getElementById('fileInput').addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => { document.getElementById('auditInput').value = String(reader.result || ''); refreshAll(); };
+    reader.readAsText(f, 'utf-8');
+  });
+
+  document.getElementById('btnCopyMd').addEventListener('click', async () => {
+    if (!lastAudit) return;
+    const md = `# EnvDoctor Audit (${lastAudit.format}) — Score ${lastAudit.score}/100\n` +
+      lastAudit.findings.map((f) => `- **[${f.severity.toUpperCase()}]** L${f.line} \`${f.key}\`: ${f.title} (${f.fix})`).join('\n');
+    if (navigator.clipboard) await navigator.clipboard.writeText(md);
+    const b = document.getElementById('btnCopyMd');
+    b.textContent = I18N[lang].copied;
+    setTimeout(() => { b.textContent = I18N[lang].copyMd; }, 1200);
+  });
+
+  document.getElementById('btnCopySafe').addEventListener('click', async () => {
+    if (navigator.clipboard) await navigator.clipboard.writeText(document.getElementById('redactOutput').value);
+    const b = document.getElementById('btnCopySafe');
+    b.textContent = I18N[lang].copied;
+    setTimeout(() => { b.textContent = I18N[lang].copySafe; }, 1200);
+  });
+
+  document.getElementById('btnDownloadSafe').addEventListener('click', () => {
+    const blob = new Blob([document.getElementById('redactOutput').value], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '.env.example';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  // Boot with realistic presets
+  document.getElementById('auditInput').value = getLeakyPreset();
+  document.getElementById('diffEnv1').value = DRIFT_PRESET.e1;
+  document.getElementById('diffEnv2').value = DRIFT_PRESET.e2;
+  document.getElementById('diffEnv3').value = DRIFT_PRESET.e3;
+  runDiff();
+  applyI18n();
+})();
+</script>
+</body>
+</html>
