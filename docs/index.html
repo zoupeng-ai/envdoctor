@@ -44,6 +44,17 @@
     line-height: 1.55;
   }
   .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 18px 48px; }
+  .trio-nav {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 8px 12px; margin-bottom: 14px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--border); font-size: 12.5px;
+  }
+  .trio-nav span { color: var(--muted); font-weight: 700; margin-right: 4px; }
+  .trio-nav a {
+    padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+    color: var(--text); text-decoration: none; font-weight: 600;
+  }
+  .trio-nav a.active, .trio-nav a:hover { border-color: var(--accent); color: var(--accent); background: rgba(59,130,246,0.12); }
   header {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
@@ -121,6 +132,13 @@
 </head>
 <body>
 <div class="wrap">
+  <nav class="trio-nav" aria-label="Backend Production Safety Trio">
+    <span>Safety Trio:</span>
+    <a href="https://zoupeng-ai.github.io/migratesafe/">MigrateSafe SQL迁移</a>
+    <a href="https://zoupeng-ai.github.io/envdoctor/" class="active" aria-current="page">EnvDoctor 密钥漂移</a>
+    <a href="https://zoupeng-ai.github.io/openapiguard/">OpenAPIGuard API安全</a>
+    <a href="https://zoupeng-ai.github.io/">All Tools Hub &rarr;</a>
+  </nav>
   <header>
     <div class="brand">
       <h1>EnvDoctor <span class="pill" data-i18n="privacyPill">100% Local · 0 Upload</span></h1>
